@@ -147,8 +147,22 @@ const CONFIG = {
     ['CAMPAS','EXP ERA S10','1-10'], ['CAMPAS','EXP 2B S26','2-26'],
     ['Proyectos','LEV2050',''],
   ],
+  // Fecha de plantación de cada zona (AAAA-MM-DD). «Sem planta» cuenta semanas de lunes a domingo:
+  // la semana de la plantación es la 1. Deja '' si la zona aún no está plantada.
+  fechasPlantacion: {
+    'V1 · 1AC': '2026-12-14',
+    'V1 · 1AN': '',
+    'V1 · 2AC': '2026-12-02',
+    'V1 · 2AN': '2026-12-03',
+    'V1 · 3AC': '2026-11-05',
+    'V1 · 3AN': '2026-11-08',
+  },
   // Plantas indicadoras de cada zona: [ID, sector] o solo 'ID' si no tiene sector
   plantas: {
+    'V1 · 1AC': ['A11CF5S2 1.1','A11CF5S2 1.2','A12CF5S3 1.1','A12CF5S3 1.2','A13CF5S4 1.1','A13CF5S4 1.2',
+                 'A14CF5S5 1.1','A14CF5S5 1.2','A15CF5S5 1.1','A15CF5S5 1.2','A16CF5S5 1.1','A16CF5S5 1.2'],
+    'V1 · 1AN': ['A11NF5S2 1.1','A11NF5S2 1.2','A12NF5S3 1.1','A12NF5S3 1.2','A13NF5S4 1.1','A13NF5S4 1.2',
+                 'A14NF5S5 1.1','A14NF5S5 1.2','A15NF5S5 1.1','A15NF5S5 1.2'],
     'V1 · 2AC': [['A6CF5S2 1.1',31],['A6CF5S2 1.2',31],['A7CF5S3 1.1',31],['A7CF5S3 1.2',31],
                  ['A8CF5S4 1.1',31],['A8CF5S4 1.2',31],['A9CF5S5 1.1',31],['A9CF5S5 1.2',31]],
     'V1 · 2AN': [['A6NF5S2 1.1',34],['A6NF5S2 1.2',34],['A7NF5S3 1.1',34],['A7NF5S3 1.2',34],
@@ -246,6 +260,9 @@ function fN(n){ return (n==null||n==='') ? '' : String(Math.round(Number(n)*100)
 function esc(s){ return String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function uuid(){ return (crypto.randomUUID ? crypto.randomUUID() : 'u'+Date.now().toString(36)+Math.random().toString(36).slice(2)); }
 function etiq(v,z){ return v+' · '+z; }
+function lunesDe(s){ return sumaDias(s, -((new Date(dUTC(s)).getUTCDay()+6)%7)); }
+function fechaPlant(et){ return (CONFIG.fechasPlantacion||{})[et] || ''; }
+function semPlanta(et, fecha){ const p=fechaPlant(et); if(!p||!fecha) return null; const w=dias(lunesDe(p),lunesDe(fecha))/7+1; return w>=1 ? w : null; }
 function sectoresDe(et){
   const z = CONFIG.zonas.find(z => etiq(z[0],z[1])===et);
   return z ? z[2].split(',').map(s => parseInt(s.split('-').pop(), 10)).filter(n => !isNaN(n)) : [];
@@ -342,6 +359,8 @@ function vMedir(){
   const zi=zonaInfo[cfg.campana+'|'+et]||{};
   h += `<div class="card"><div class="zhead"><h2>${esc(et)}</h2><button class="link" data-act="cambiarZona">← Cambiar zona</button></div>
     <div class="muted">${hechas} de ${pl.length} plantas medidas el ${fFecha(S.fecha)}</div>
+    <div class="muted">${(()=>{ const fp=fechaPlant(et), sp=semPlanta(et,S.fecha);
+      return !fp ? 'Sin fecha de plantación' : 'Plantada el '+fFecha(fp)+'/'+fp.slice(2,4)+(sp?' · <b>semana '+sp+' desde plantación</b>':' · aún no plantada en esta fecha'); })()}</div>
     <div class="bar"><i style="width:${pl.length?Math.round(hechas/pl.length*100):0}%"></i></div>
     <label class="lbl mt" for="finj">Fecha de injerto de la zona (opcional)</label>
     <input class="big" type="date" id="finj" value="${zi.fechaInjerto||''}" data-ch="finj"></div>`;
@@ -380,7 +399,7 @@ function vForm(){
   const {rec}=medicionDe(et,p.id,S.fecha), ant=anteriorDe(et,p.id,S.fecha);
   let h=`<div class="zhead"><button class="link" data-act="volver">← Volver</button><span class="muted">${esc(et)}${p.sector!==''&&p.sector!=null?' · sector '+esc(p.sector):''}</span></div>
     <div class="card"><h2 style="margin:0 0 2px;font-size:26px">${esc(p.id)}</h2>
-    <div class="muted">${fFecha(S.fecha)}${rec?' · <b>editando</b>':''}${ant?' · anterior: '+fFecha(ant.fecha):' · sin medición anterior'}</div></div><div class="card">`;
+    <div class="muted">${fFecha(S.fecha)}${semPlanta(et,S.fecha)?' · semana '+semPlanta(et,S.fecha)+' de plantación':''}${rec?' · <b>editando</b>':''}${ant?' · anterior: '+fFecha(ant.fecha):' · sin medición anterior'}</div></div><div class="card">`;
   CONFIG.campos.filter(c=>cfg.campos[c.k]!==false).forEach(c=>{
     const v = rec && rec[c.k]!=null ? fN(rec[c.k]) : '';
     const pv = ant && ant[c.k]!=null && ant[c.k]!=='' ? fN(ant[c.k])+' '+c.u : null;
@@ -470,7 +489,7 @@ function vAjustes(){
     <label class="btn sec mt" style="cursor:pointer">Cargar copia<input type="file" accept=".json,application/json" id="aRestore" data-ch="restore" style="display:none"></label>
     <p class="muted">Sirve para pasar las mediciones de un móvil a otro sin internet.
     ${Store.mode==='ls'?'<br>Atención: este navegador usa almacenamiento reducido.':''}<span id="persist"></span></p></div>
-  <p class="foot">Dispositivo ${dispositivo} · versión 4</p>`;
+  <p class="foot">Dispositivo ${dispositivo} · versión 5</p>`;
   setTimeout(async()=>{ try{ if(navigator.storage&&navigator.storage.persisted){ const p=await navigator.storage.persisted(); const el=document.getElementById('persist'); if(el) el.innerHTML='<br>'+(p?'✓ El navegador no borrará estos datos.':'Los datos se guardan en el navegador: no borres los datos del navegador ni desinstales la app con mediciones sin enviar.'); } }catch(e){} },0);
   return h;
 }
@@ -718,13 +737,16 @@ function filasExport(){
 }
 function contarExport(){ const b=document.getElementById('btnExcel'); if(!b) return; const n=filasExport().length; b.textContent=n?`Descargar Excel (${n} filas)`:'No hay mediciones en esas fechas'; b.disabled=!n; }
 function serial(s){ return (dUTC(s)-Date.UTC(1899,11,30))/86400000; }
-function formulas(r, ini){
+function formulas(r, ini, plant){
   const [y,m,d]=ini.split('-').map(Number), D=`DATE(${y},${m},${d})`;
+  let K=null;
+  if(plant){ const [py,pm,pd]=plant.split('-').map(Number), P=`DATE(${py},${pm},${pd})`, LP=`(${P}-WEEKDAY(${P},2)+1)`;
+    K=`IF(ISNUMBER(M${r}),IF(J${r}>=${LP},(J${r}-${LP})/7+1,""),"")`; }
   return {
     B:`IF(OR(A${r}="",I${r}=""),"",A${r}&"|"&I${r})`,
     I:`IF(ISNUMBER(M${r}),"S"&(INT((M${r}-${D})/7)+2),"")`,
     J:`IF(ISNUMBER(M${r}),INT(M${r})-WEEKDAY(M${r},2)+1,"")`,
-    K:`IF(ISNUMBER(M${r}),INT((M${r}-${D})/7)+2,"")`,
+    K,
     O:`IF(OR(A${r}="",NOT(ISNUMBER(M${r})),NOT(ISNUMBER(N${r}))),"",IF(COUNTIFS(A:A,A${r},C:C,C${r}&"",D:D,D${r},E:E,E${r},J:J,J${r}-7,N:N,"<>")=1,N${r}-SUMIFS(N:N,A:A,A${r},C:C,C${r}&"",D:D,D${r},E:E,E${r},J:J,J${r}-7),""))`,
     S:`IF(OR(A${r}="",I${r}="",R${r}=""),"",IFERROR(R${r}-INDEX(R:R,MATCH(A${r}&"|S"&(VALUE(SUBSTITUTE(I${r},"S",""))-1),B:B,0)),""))`,
   };
@@ -743,10 +765,10 @@ function hojaXML(filas){
   let x=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/><col min="3" max="12" width="11" customWidth="1"/><col min="13" max="20" width="13" customWidth="1"/><col min="21" max="21" width="30" customWidth="1"/></cols><sheetData>`;
   x+=`<row r="1">`+CAB.map((h,i)=>celda(L[i],1,{t:h,h:1})).join('')+`</row>`;
   filas.forEach((rec,i)=>{
-    const r=i+2, F=formulas(r,cfg.inicio), n=v=>(v==null||v===''||isNaN(num(v)))?null:num(v);
+    const r=i+2, F=formulas(r,cfg.inicio,fechaPlant(rec.etiqueta)), n=v=>(v==null||v===''||isNaN(num(v)))?null:num(v);
     const sec=n(rec.sector);
     const vals=[rec.id,{f:F.B},rec.vivero,rec.zona,rec.campana,rec.etiqueta,sec!=null?sec:(rec.sector||null),Number(rec.fecha.slice(0,4)),
-      {f:F.I},{f:F.J,s:1},{f:F.K},rec.fecha_injerto?{d:rec.fecha_injerto}:null,{d:rec.fecha},
+      {f:F.I},{f:F.J,s:1},F.K?{f:F.K}:null,rec.fecha_injerto?{d:rec.fecha_injerto}:null,{d:rec.fecha},
       n(rec.altura_ucb),{f:F.O},n(rec.altura_lign),n(rec.diametro70),n(rec.altura_injerto),{f:F.S},rec.enfermedad||'No',rec.comentarios||null];
     x+=`<row r="${r}">`+vals.map((v,j)=>celda(L[j],r,v)).join('')+`</row>`;
   });

@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que abra sin internet.
 // Si cambias index.html, sube también este archivo cambiando el número de versión.
-const CACHE = 'mediciones-vivero-v4';
+const CACHE = 'mediciones-vivero-v5';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './logo.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
